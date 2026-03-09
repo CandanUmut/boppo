@@ -1,0 +1,1701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>BopGrid – Reaction Game</title>
+<style>
+/* ============================================================
+   CSS CUSTOM PROPERTIES & RESET
+   ============================================================ */
+:root {
+  --bg: #0D0D0D;
+  --surface: #1a1a2e;
+  --surface2: #16213e;
+  --text: #ffffff;
+  --text-dim: #aaaaaa;
+  --accent: #A855F7;
+  --danger: #FF4757;
+  --success: #2ED573;
+
+  --red:    #FF4757;
+  --blue:   #1E90FF;
+  --green:  #2ED573;
+  --purple: #A855F7;
+  --orange: #FF6348;
+  --yellow: #FFD700;
+  --pink:   #FF6B81;
+  --cyan:   #00E5FF;
+
+  --btn-size: 80px;
+  --gap: 12px;
+  --radius: 16px;
+  --transition-in: 100ms ease-in;
+  --transition-out: 200ms ease-out;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%; height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ============================================================
+   SCREENS
+   ============================================================ */
+.screen {
+  position: fixed; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 20px;
+  padding: 16px;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.3s ease;
+  overflow-y: auto;
+}
+.screen.active {
+  opacity: 1; pointer-events: all;
+}
+
+/* ============================================================
+   HOME SCREEN
+   ============================================================ */
+#home-screen {
+  gap: 16px;
+}
+
+.game-title {
+  font-size: clamp(2.5rem, 8vw, 4.5rem);
+  font-weight: 900;
+  letter-spacing: -2px;
+  background: linear-gradient(135deg, var(--cyan), var(--purple), var(--pink));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  text-align: center;
+  line-height: 1;
+  filter: drop-shadow(0 0 20px rgba(168,85,247,0.5));
+}
+.game-subtitle {
+  color: var(--text-dim);
+  font-size: 1rem;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.section-label {
+  font-size: 0.75rem;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  align-self: flex-start;
+  width: 100%;
+  max-width: 520px;
+}
+
+/* Mode cards */
+.mode-cards {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  width: 100%;
+  max-width: 520px;
+}
+.mode-card {
+  background: var(--surface);
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  padding: 14px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: left;
+}
+.mode-card:hover, .mode-card.selected {
+  border-color: var(--accent);
+  background: var(--surface2);
+}
+.mode-card.selected {
+  box-shadow: 0 0 16px rgba(168,85,247,0.4);
+}
+.mode-card .mode-icon { font-size: 1.6rem; margin-bottom: 6px; }
+.mode-card .mode-name { font-weight: 700; font-size: 0.95rem; }
+.mode-card .mode-desc { font-size: 0.72rem; color: var(--text-dim); margin-top: 3px; line-height: 1.3; }
+
+/* Grid size selector */
+.size-selector {
+  display: flex; gap: 8px;
+  flex-wrap: wrap; justify-content: center;
+  width: 100%; max-width: 520px;
+}
+.size-btn {
+  background: var(--surface);
+  border: 2px solid transparent;
+  border-radius: 10px;
+  padding: 10px 16px;
+  cursor: pointer;
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  transition: all 0.2s;
+  flex: 1; min-width: 60px; text-align: center;
+}
+.size-btn:hover, .size-btn.selected {
+  border-color: var(--cyan);
+  background: var(--surface2);
+}
+.size-btn.selected { box-shadow: 0 0 12px rgba(0,229,255,0.3); }
+
+/* Best scores */
+.best-scores {
+  display: flex; gap: 8px; flex-wrap: wrap;
+  justify-content: center;
+  width: 100%; max-width: 520px;
+}
+.best-score-item {
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}
+.best-score-item span { color: var(--yellow); font-weight: 700; }
+
+/* Buttons */
+.btn-primary {
+  background: linear-gradient(135deg, var(--purple), var(--cyan));
+  border: none; border-radius: 12px;
+  padding: 14px 48px;
+  font-size: 1.1rem; font-weight: 700;
+  color: #fff; cursor: pointer;
+  transition: all 0.2s;
+  box-shadow: 0 4px 20px rgba(168,85,247,0.4);
+  width: 100%; max-width: 260px;
+}
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 28px rgba(168,85,247,0.6); }
+.btn-primary:active { transform: translateY(0); }
+
+.btn-secondary {
+  background: var(--surface);
+  border: 2px solid var(--text-dim);
+  border-radius: 12px;
+  padding: 12px 28px;
+  font-size: 0.95rem; font-weight: 600;
+  color: var(--text); cursor: pointer;
+  transition: all 0.2s;
+}
+.btn-secondary:hover { border-color: var(--text); }
+
+/* Gear / pause icons */
+.icon-btn {
+  position: fixed;
+  background: var(--surface);
+  border: 1px solid #333;
+  border-radius: 10px;
+  width: 42px; height: 42px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; font-size: 1.2rem;
+  transition: background 0.2s;
+  z-index: 100;
+}
+.icon-btn:hover { background: var(--surface2); }
+#gear-btn { top: 12px; right: 12px; }
+#pause-btn { top: 12px; right: 62px; display: none; }
+
+/* ============================================================
+   GAME SCREEN
+   ============================================================ */
+#game-screen {
+  justify-content: flex-start;
+  padding-top: 0;
+  gap: 0;
+}
+
+.game-header {
+  width: 100%;
+  max-width: 600px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px 8px;
+  flex-shrink: 0;
+}
+
+.hud-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hud-score {
+  display: flex; flex-direction: column; align-items: flex-start;
+}
+.score-label { font-size: 0.65rem; letter-spacing: 2px; text-transform: uppercase; color: var(--text-dim); }
+.score-value { font-size: 2rem; font-weight: 900; line-height: 1; }
+
+.hud-lives { display: flex; gap: 4px; align-items: center; }
+.heart {
+  font-size: 1.4rem;
+  transition: all 0.3s;
+}
+.heart.lost { opacity: 0.2; filter: grayscale(1); }
+
+.hud-combo {
+  display: flex; flex-direction: column; align-items: flex-end;
+}
+.combo-label { font-size: 0.65rem; letter-spacing: 2px; text-transform: uppercase; color: var(--text-dim); }
+.combo-value {
+  font-size: 1.6rem; font-weight: 900; line-height: 1;
+  color: var(--yellow);
+  transition: transform 0.15s;
+}
+.combo-value.pop { transform: scale(1.4); }
+
+/* Timer bar */
+.timer-bar-wrap {
+  width: 100%;
+  height: 6px;
+  background: rgba(255,255,255,0.08);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.timer-bar {
+  height: 100%;
+  background: linear-gradient(90deg, var(--green), var(--cyan));
+  border-radius: 4px;
+  transition: width 0.1s linear;
+  width: 100%;
+}
+.timer-bar.danger { background: linear-gradient(90deg, var(--danger), var(--orange)); }
+
+/* Rule banner */
+.rule-banner {
+  background: rgba(168,85,247,0.15);
+  border: 1px solid rgba(168,85,247,0.4);
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: center;
+  display: none;
+  width: 100%;
+}
+.rule-banner.visible { display: block; }
+
+/* Pattern instruction */
+.pattern-instruction {
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  min-height: 1.2em;
+}
+
+/* Grid wrapper */
+.grid-wrapper {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 8px 16px 16px;
+  min-height: 0;
+}
+
+#game-grid {
+  display: grid;
+  gap: var(--gap);
+  /* columns set dynamically */
+}
+
+/* ============================================================
+   GRID BUTTONS
+   ============================================================ */
+.grid-btn {
+  aspect-ratio: 1;
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition:
+    box-shadow var(--transition-out),
+    background-color var(--transition-out),
+    transform 0.08s ease;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.grid-btn:active { transform: scale(0.93); }
+
+/* Color idle states */
+.grid-btn[data-color="red"]    { background: rgba(255,71,87,  0.18); }
+.grid-btn[data-color="blue"]   { background: rgba(30,144,255, 0.18); }
+.grid-btn[data-color="green"]  { background: rgba(46,213,115, 0.18); }
+.grid-btn[data-color="purple"] { background: rgba(168,85,247, 0.18); }
+.grid-btn[data-color="orange"] { background: rgba(255,99,72,  0.18); }
+.grid-btn[data-color="yellow"] { background: rgba(255,215,0,  0.18); }
+.grid-btn[data-color="pink"]   { background: rgba(255,107,129,0.18); }
+.grid-btn[data-color="cyan"]   { background: rgba(0,229,255,  0.18); }
+
+/* Active/lit states */
+.grid-btn.lit[data-color="red"]    { background: var(--red);    box-shadow: 0 0 24px 8px var(--red),    0 0 60px 16px rgba(255,71,87,0.4);   }
+.grid-btn.lit[data-color="blue"]   { background: var(--blue);   box-shadow: 0 0 24px 8px var(--blue),   0 0 60px 16px rgba(30,144,255,0.4);  }
+.grid-btn.lit[data-color="green"]  { background: var(--green);  box-shadow: 0 0 24px 8px var(--green),  0 0 60px 16px rgba(46,213,115,0.4);  }
+.grid-btn.lit[data-color="purple"] { background: var(--purple); box-shadow: 0 0 24px 8px var(--purple), 0 0 60px 16px rgba(168,85,247,0.4);  }
+.grid-btn.lit[data-color="orange"] { background: var(--orange); box-shadow: 0 0 24px 8px var(--orange), 0 0 60px 16px rgba(255,99,72,0.4);   }
+.grid-btn.lit[data-color="yellow"] { background: var(--yellow); box-shadow: 0 0 24px 8px var(--yellow), 0 0 60px 16px rgba(255,215,0,0.4);   }
+.grid-btn.lit[data-color="pink"]   { background: var(--pink);   box-shadow: 0 0 24px 8px var(--pink),   0 0 60px 16px rgba(255,107,129,0.4); }
+.grid-btn.lit[data-color="cyan"]   { background: var(--cyan);   box-shadow: 0 0 24px 8px var(--cyan),   0 0 60px 16px rgba(0,229,255,0.4);   }
+
+/* Lit transition in */
+.grid-btn.lit {
+  transition:
+    box-shadow var(--transition-in),
+    background-color var(--transition-in),
+    transform 0.08s ease;
+}
+
+/* Chaos safe/trap overlays */
+.grid-btn.safe[data-color="red"]    { background: var(--green);  box-shadow: 0 0 24px 8px var(--green),  0 0 60px 16px rgba(46,213,115,0.5); }
+.grid-btn.safe[data-color="blue"]   { background: var(--green);  box-shadow: 0 0 24px 8px var(--green),  0 0 60px 16px rgba(46,213,115,0.5); }
+.grid-btn.safe[data-color="green"]  { background: var(--green);  box-shadow: 0 0 24px 8px var(--green),  0 0 60px 16px rgba(46,213,115,0.5); }
+.grid-btn.safe[data-color="purple"] { background: var(--green);  box-shadow: 0 0 24px 8px var(--green),  0 0 60px 16px rgba(46,213,115,0.5); }
+.grid-btn.safe[data-color="orange"] { background: var(--green);  box-shadow: 0 0 24px 8px var(--green),  0 0 60px 16px rgba(46,213,115,0.5); }
+.grid-btn.safe[data-color="yellow"] { background: var(--green);  box-shadow: 0 0 24px 8px var(--green),  0 0 60px 16px rgba(46,213,115,0.5); }
+.grid-btn.safe[data-color="pink"]   { background: var(--green);  box-shadow: 0 0 24px 8px var(--green),  0 0 60px 16px rgba(46,213,115,0.5); }
+.grid-btn.safe[data-color="cyan"]   { background: var(--green);  box-shadow: 0 0 24px 8px var(--green),  0 0 60px 16px rgba(46,213,115,0.5); }
+
+.grid-btn.trap { background: var(--danger) !important; box-shadow: 0 0 24px 8px var(--danger), 0 0 60px 16px rgba(255,71,87,0.5) !important; }
+
+/* Flash style: Pulse */
+@keyframes pulse-glow {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+.flash-pulse .grid-btn.lit,
+.flash-pulse .grid-btn.safe { animation: pulse-glow 0.6s ease-in-out infinite; }
+
+/* Flash style: Strobe */
+@keyframes strobe {
+  0%, 49% { opacity: 1; }
+  50%, 99% { opacity: 0.1; }
+}
+.flash-strobe .grid-btn.lit,
+.flash-strobe .grid-btn.safe { animation: strobe 0.25s steps(1) infinite; }
+
+/* Colorblind symbols */
+.grid-btn .cb-label {
+  position: absolute; inset: 0;
+  display: none;
+  align-items: center; justify-content: center;
+  font-size: clamp(1rem, 4vw, 1.8rem);
+  font-weight: 900;
+  color: rgba(0,0,0,0.6);
+  pointer-events: none;
+}
+.colorblind .grid-btn .cb-label { display: flex; }
+
+/* Pattern mode: sequence number label */
+.grid-btn .seq-label {
+  position: absolute; inset: 0;
+  display: none;
+  align-items: center; justify-content: center;
+  font-size: clamp(1.2rem, 5vw, 2rem);
+  font-weight: 900;
+  color: rgba(0,0,0,0.7);
+  pointer-events: none;
+}
+.grid-btn.seq-show .seq-label { display: flex; }
+
+/* ============================================================
+   SCREEN SHAKE
+   ============================================================ */
+@keyframes shake {
+  0%,100% { transform: translateX(0); }
+  15%      { transform: translateX(-10px) rotate(-1deg); }
+  30%      { transform: translateX(10px)  rotate(1deg); }
+  45%      { transform: translateX(-8px)  rotate(-0.5deg); }
+  60%      { transform: translateX(8px)   rotate(0.5deg); }
+  75%      { transform: translateX(-4px); }
+  90%      { transform: translateX(4px); }
+}
+body.shake { animation: shake 0.4s ease; }
+
+/* ============================================================
+   GAME OVER SCREEN
+   ============================================================ */
+#gameover-screen { gap: 16px; }
+
+.go-title {
+  font-size: 3rem; font-weight: 900;
+  background: linear-gradient(135deg, var(--danger), var(--orange));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.go-score { font-size: 1.2rem; color: var(--text-dim); }
+.go-score-val { font-size: 3.5rem; font-weight: 900; line-height: 1; }
+.go-best { font-size: 0.9rem; color: var(--text-dim); }
+.new-record {
+  font-size: 1.3rem; font-weight: 800;
+  color: var(--yellow);
+  text-shadow: 0 0 16px rgba(255,215,0,0.6);
+  display: none;
+}
+.new-record.show { display: block; }
+.go-btns { display: flex; flex-direction: column; gap: 10px; align-items: center; width: 100%; }
+
+/* ============================================================
+   PAUSE SCREEN
+   ============================================================ */
+#pause-screen {
+  background: rgba(13,13,13,0.95);
+}
+.pause-title {
+  font-size: 3rem; font-weight: 900; letter-spacing: 2px;
+  color: var(--accent);
+}
+
+/* ============================================================
+   SETTINGS PANEL
+   ============================================================ */
+#settings-panel {
+  position: fixed;
+  top: 0; right: -340px;
+  width: 320px; height: 100%;
+  background: var(--surface);
+  border-left: 1px solid #333;
+  z-index: 200;
+  transition: right 0.3s ease;
+  padding: 60px 24px 24px;
+  display: flex; flex-direction: column; gap: 20px;
+  overflow-y: auto;
+}
+#settings-panel.open { right: 0; }
+.settings-title { font-size: 1.3rem; font-weight: 700; }
+.settings-row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px;
+}
+.settings-label { font-size: 0.9rem; }
+
+/* Toggle switch */
+.toggle {
+  position: relative; width: 48px; height: 26px;
+  flex-shrink: 0;
+}
+.toggle input { opacity: 0; width: 0; height: 0; }
+.toggle-slider {
+  position: absolute; inset: 0;
+  background: #333; border-radius: 26px;
+  cursor: pointer; transition: 0.3s;
+}
+.toggle-slider::before {
+  content: '';
+  position: absolute;
+  height: 20px; width: 20px;
+  left: 3px; bottom: 3px;
+  background: white; border-radius: 50%;
+  transition: 0.3s;
+}
+.toggle input:checked + .toggle-slider { background: var(--accent); }
+.toggle input:checked + .toggle-slider::before { transform: translateX(22px); }
+
+/* Radio-style options */
+.option-group { display: flex; gap: 6px; flex-wrap: wrap; }
+.option-pill {
+  background: #222; border: 1px solid #444;
+  border-radius: 20px; padding: 5px 14px;
+  font-size: 0.8rem; cursor: pointer; transition: all 0.2s;
+}
+.option-pill.selected {
+  background: var(--accent); border-color: var(--accent);
+  color: #fff;
+}
+
+.settings-close {
+  position: absolute; top: 16px; right: 16px;
+  background: none; border: none;
+  color: var(--text); font-size: 1.5rem; cursor: pointer;
+  width: 36px; height: 36px;
+  display: flex; align-items: center; justify-content: center;
+}
+.settings-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 199;
+  display: none;
+}
+.settings-overlay.show { display: block; }
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+@media (max-width: 400px) {
+  :root { --gap: 8px; --radius: 12px; }
+  .mode-cards { grid-template-columns: repeat(2, 1fr); }
+}
+@media (min-width: 700px) {
+  :root { --gap: 14px; }
+}
+</style>
+</head>
+<body>
+
+<!-- GEAR & PAUSE BUTTONS (always visible) -->
+<button class="icon-btn" id="gear-btn" title="Settings">⚙️</button>
+<button class="icon-btn" id="pause-btn" title="Pause">⏸</button>
+
+<!-- SETTINGS OVERLAY -->
+<div class="settings-overlay" id="settings-overlay"></div>
+
+<!-- SETTINGS PANEL -->
+<div id="settings-panel">
+  <button class="settings-close" id="settings-close">✕</button>
+  <div class="settings-title">Settings</div>
+
+  <div class="settings-row">
+    <span class="settings-label">🔊 Sound</span>
+    <label class="toggle">
+      <input type="checkbox" id="set-sound" checked>
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
+
+  <div class="settings-row">
+    <span class="settings-label">👁 Colorblind mode</span>
+    <label class="toggle">
+      <input type="checkbox" id="set-colorblind">
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
+
+  <div class="settings-row" style="flex-direction:column; align-items:flex-start; gap:8px;">
+    <span class="settings-label">⚡ Button flash style</span>
+    <div class="option-group" id="flash-style-group">
+      <div class="option-pill selected" data-val="solid">Solid</div>
+      <div class="option-pill" data-val="pulse">Pulse</div>
+      <div class="option-pill" data-val="strobe">Strobe</div>
+    </div>
+  </div>
+
+  <div class="settings-row">
+    <span class="settings-label">🔥 Show combo counter</span>
+    <label class="toggle">
+      <input type="checkbox" id="set-combo" checked>
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
+</div>
+
+<!-- HOME SCREEN -->
+<div class="screen active" id="home-screen">
+  <div class="game-title">BopGrid</div>
+  <div class="game-subtitle">React · Bop · Survive</div>
+
+  <div class="section-label">Choose Mode</div>
+  <div class="mode-cards">
+    <div class="mode-card selected" data-mode="classic">
+      <div class="mode-icon">⚡</div>
+      <div class="mode-name">Classic</div>
+      <div class="mode-desc">Press lit buttons, beat the clock</div>
+    </div>
+    <div class="mode-card" data-mode="rule">
+      <div class="mode-icon">📋</div>
+      <div class="mode-name">Rule Mode</div>
+      <div class="mode-desc">Follow the rule or lose a life</div>
+    </div>
+    <div class="mode-card" data-mode="pattern">
+      <div class="mode-icon">🧠</div>
+      <div class="mode-name">Pattern</div>
+      <div class="mode-desc">Watch &amp; repeat the sequence</div>
+    </div>
+    <div class="mode-card" data-mode="chaos">
+      <div class="mode-icon">🌀</div>
+      <div class="mode-name">Chaos</div>
+      <div class="mode-desc">Hit safe, dodge traps, survive</div>
+    </div>
+  </div>
+
+  <div class="section-label">Grid Size</div>
+  <div class="size-selector">
+    <div class="size-btn" data-size="4">2×2</div>
+    <div class="size-btn selected" data-size="9">3×3</div>
+    <div class="size-btn" data-size="16">4×4</div>
+    <div class="size-btn" data-size="25">5×5</div>
+  </div>
+
+  <div class="section-label">Best Scores</div>
+  <div class="best-scores" id="best-scores"></div>
+
+  <button class="btn-primary" id="start-btn">Start Game</button>
+</div>
+
+<!-- GAME SCREEN -->
+<div class="screen" id="game-screen">
+  <div class="game-header">
+    <div class="hud-top">
+      <div class="hud-score">
+        <div class="score-label">Score</div>
+        <div class="score-value" id="score-display">0</div>
+      </div>
+      <div class="hud-lives" id="lives-display"></div>
+      <div class="hud-combo" id="combo-hud">
+        <div class="combo-label">Combo</div>
+        <div class="combo-value" id="combo-display">×1</div>
+      </div>
+    </div>
+    <div class="timer-bar-wrap">
+      <div class="timer-bar" id="timer-bar"></div>
+    </div>
+    <div class="rule-banner" id="rule-banner"></div>
+    <div class="pattern-instruction" id="pattern-instruction"></div>
+  </div>
+  <div class="grid-wrapper">
+    <div id="game-grid"></div>
+  </div>
+</div>
+
+<!-- GAME OVER SCREEN -->
+<div class="screen" id="gameover-screen">
+  <div class="go-title">Game Over</div>
+  <div class="go-score">Your score</div>
+  <div class="go-score-val" id="go-score-val">0</div>
+  <div class="go-best" id="go-best-val">Best: 0</div>
+  <div class="new-record" id="new-record">🏆 New Record!</div>
+  <div class="go-btns">
+    <button class="btn-primary" id="play-again-btn">Play Again</button>
+    <button class="btn-secondary" id="menu-btn">Main Menu</button>
+  </div>
+</div>
+
+<!-- PAUSE SCREEN -->
+<div class="screen" id="pause-screen">
+  <div class="pause-title">PAUSED</div>
+  <button class="btn-primary" id="resume-btn">Resume</button>
+  <button class="btn-secondary" id="pause-menu-btn">Main Menu</button>
+</div>
+
+<script>
+/* ============================================================
+   BOPGRID — Main Game Script
+   Everything wrapped in an IIFE to avoid polluting global scope.
+   ============================================================ */
+(function() {
+  'use strict';
+
+  /* ============================================================
+     CONSTANTS
+     ============================================================ */
+  const COLORS = ['red','blue','green','purple','orange','yellow','pink','cyan'];
+  const COLOR_HEX = {
+    red:'#FF4757', blue:'#1E90FF', green:'#2ED573', purple:'#A855F7',
+    orange:'#FF6348', yellow:'#FFD700', pink:'#FF6B81', cyan:'#00E5FF'
+  };
+  // Pentatonic notes (Hz) mapped to colors
+  const COLOR_FREQ = {
+    red:261.63, blue:293.66, green:329.63, purple:392.00,
+    orange:440.00, yellow:493.88, pink:523.25, cyan:587.33
+  };
+  const CB_SYMBOLS = { red:'R', blue:'B', green:'G', purple:'P', orange:'O', yellow:'Y', pink:'K', cyan:'C' };
+
+  const RULES = [
+    { text:'❌ Don\'t press PURPLE', fn: (btn) => btn.dataset.color !== 'purple', desc:'avoid purple' },
+    { text:'❌ Don\'t press RED',    fn: (btn) => btn.dataset.color !== 'red',    desc:'avoid red' },
+    { text:'✅ Only press BLUE',    fn: (btn) => btn.dataset.color === 'blue',   desc:'only blue' },
+    { text:'✅ Only press GREEN',   fn: (btn) => btn.dataset.color === 'green',  desc:'only green' },
+    { text:'✅ Only press YELLOW',  fn: (btn) => btn.dataset.color === 'yellow', desc:'only yellow' },
+    { text:'❌ Don\'t press CYAN',  fn: (btn) => btn.dataset.color !== 'cyan',   desc:'avoid cyan' },
+    { text:'❌ Don\'t press ORANGE',fn: (btn) => btn.dataset.color !== 'orange', desc:'avoid orange' },
+  ];
+
+  const PATTERNS = ['single','cascade','random-burst','pulse-wave','checkerboard','snake','mirror'];
+
+  /* ============================================================
+     STATE OBJECT
+     ============================================================ */
+  const GameState = {
+    mode: 'classic',
+    gridSize: 9,
+    cols: 3,
+    score: 0,
+    lives: 3,
+    combo: 1,
+    speedMult: 1.0,
+    displayTime: 1200,
+    gapTime: 400,
+    running: false,
+    paused: false,
+    litButtons: new Set(),     // indices currently lit
+    safeButtons: new Set(),    // chaos: safe indices
+    trapButtons: new Set(),    // chaos: trap indices
+    currentRule: null,
+    ruleGrace: false,
+    patternSequence: [],
+    patternInput: [],
+    patternPhase: 'watch',     // 'watch' | 'input'
+    patternTimer: null,
+    chaosTimer: null,
+    chaosTimeLeft: 0,
+    chaosMaxTime: 4000,
+    waveNum: 0,
+    flashStyle: 'solid',
+    soundEnabled: true,
+    colorblind: false,
+    showCombo: true,
+    bestScores: { classic:0, rule:0, pattern:0, chaos:0 },
+    rafId: null,
+    scheduleId: null,         // setTimeout handle for next flash cycle
+    lastTickTime: 0,
+  };
+
+  /* ============================================================
+     AUDIO ENGINE
+     ============================================================ */
+  const AudioEngine = (function() {
+    let ctx = null;
+
+    function getCtx() {
+      if (!ctx) {
+        try {
+          ctx = new (window.AudioContext || window.webkitAudioContext)();
+        } catch(e) { return null; }
+      }
+      return ctx;
+    }
+
+    function playTone({ freq=440, type='sine', duration=0.2, gain=0.3, ramp=true }) {
+      if (!GameState.soundEnabled) return;
+      const ac = getCtx(); if (!ac) return;
+      const osc = ac.createOscillator();
+      const gainNode = ac.createGain();
+      osc.connect(gainNode); gainNode.connect(ac.destination);
+      osc.type = type; osc.frequency.value = freq;
+      gainNode.gain.setValueAtTime(gain, ac.currentTime);
+      if (ramp) gainNode.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + duration);
+      osc.start(ac.currentTime);
+      osc.stop(ac.currentTime + duration);
+    }
+
+    /** Correct press: pleasant sine tone at button's color frequency */
+    function correct(color) {
+      const freq = COLOR_FREQ[color] || 440;
+      playTone({ freq, type:'sine', duration:0.2, gain:0.35 });
+    }
+
+    /** Wrong press: buzzer */
+    function wrong() {
+      playTone({ freq:80, type:'sawtooth', duration:0.4, gain:0.4 });
+    }
+
+    /** Level up: ascending 3-note jingle */
+    function levelUp() {
+      if (!GameState.soundEnabled) return;
+      const ac = getCtx(); if (!ac) return;
+      [523.25, 659.25, 783.99].forEach((f, i) => {
+        const osc = ac.createOscillator();
+        const g = ac.createGain();
+        osc.connect(g); g.connect(ac.destination);
+        osc.type = 'sine'; osc.frequency.value = f;
+        const t = ac.currentTime + i * 0.12;
+        g.gain.setValueAtTime(0.3, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+        osc.start(t); osc.stop(t + 0.2);
+      });
+    }
+
+    /** Game over: descending wah */
+    function gameOver() {
+      if (!GameState.soundEnabled) return;
+      const ac = getCtx(); if (!ac) return;
+      const osc = ac.createOscillator();
+      const g = ac.createGain();
+      osc.connect(g); g.connect(ac.destination);
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(400, ac.currentTime);
+      osc.frequency.linearRampToValueAtTime(80, ac.currentTime + 0.8);
+      g.gain.setValueAtTime(0.4, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.8);
+      osc.start(ac.currentTime); osc.stop(ac.currentTime + 0.8);
+    }
+
+    return { correct, wrong, levelUp, gameOver };
+  })();
+
+  /* ============================================================
+     RENDERER
+     ============================================================ */
+  const Renderer = (function() {
+    const grid = document.getElementById('game-grid');
+    const scoreEl = document.getElementById('score-display');
+    const livesEl = document.getElementById('lives-display');
+    const comboEl = document.getElementById('combo-display');
+    const comboHud = document.getElementById('combo-hud');
+    const timerBar = document.getElementById('timer-bar');
+    const ruleBanner = document.getElementById('rule-banner');
+    const patInstr = document.getElementById('pattern-instruction');
+
+    /** Build the grid DOM */
+    function buildGrid(size) {
+      const cols = Math.round(Math.sqrt(size));
+      grid.innerHTML = '';
+      grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+
+      // Calculate button size to fill the available wrapper space
+      const wrapper = document.querySelector('.grid-wrapper');
+      const wrapW = wrapper.clientWidth - 32;
+      const wrapH = wrapper.clientHeight - 16;
+      const gap = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--gap')) || 12;
+      const btnSize = Math.floor(Math.min(
+        (wrapW - gap * (cols - 1)) / cols,
+        (wrapH - gap * (cols - 1)) / cols,
+        120
+      ));
+      grid.style.width = `${btnSize * cols + gap * (cols - 1)}px`;
+
+      for (let i = 0; i < size; i++) {
+        const color = COLORS[i % COLORS.length];
+        const btn = document.createElement('button');
+        btn.className = 'grid-btn';
+        btn.dataset.index = i;
+        btn.dataset.color = color;
+        btn.style.width = btn.style.height = `${btnSize}px`;
+
+        // Colorblind label
+        const cb = document.createElement('span');
+        cb.className = 'cb-label';
+        cb.textContent = CB_SYMBOLS[color];
+        btn.appendChild(cb);
+
+        // Sequence label (pattern mode)
+        const sl = document.createElement('span');
+        sl.className = 'seq-label';
+        btn.appendChild(sl);
+
+        grid.appendChild(btn);
+      }
+
+      applyFlashStyle();
+    }
+
+    function getButtons() { return Array.from(grid.querySelectorAll('.grid-btn')); }
+
+    function lightUp(idx) {
+      const btn = grid.children[idx];
+      if (btn) btn.classList.add('lit');
+    }
+    function lightDown(idx) {
+      const btn = grid.children[idx];
+      if (btn) btn.classList.remove('lit');
+    }
+    function lightDownAll() {
+      getButtons().forEach(b => b.classList.remove('lit','safe','trap','seq-show'));
+    }
+
+    function markSafe(idx) {
+      const btn = grid.children[idx];
+      if (!btn) return;
+      btn.classList.remove('trap');
+      btn.classList.add('safe','lit');
+    }
+    function markTrap(idx) {
+      const btn = grid.children[idx];
+      if (!btn) return;
+      btn.classList.remove('safe','lit');
+      btn.classList.add('trap');
+    }
+
+    function updateScore(score) { scoreEl.textContent = score; }
+
+    function updateLives(lives, max=3) {
+      livesEl.innerHTML = '';
+      for (let i = 0; i < max; i++) {
+        const h = document.createElement('span');
+        h.className = 'heart' + (i >= lives ? ' lost' : '');
+        h.textContent = '❤️';
+        livesEl.appendChild(h);
+      }
+    }
+
+    function updateCombo(combo) {
+      if (!GameState.showCombo) { comboHud.style.visibility = 'hidden'; return; }
+      comboHud.style.visibility = 'visible';
+      comboEl.textContent = `×${combo}`;
+      comboEl.classList.add('pop');
+      setTimeout(() => comboEl.classList.remove('pop'), 150);
+    }
+
+    function updateTimerBar(frac, danger=false) {
+      timerBar.style.width = `${Math.max(0, frac * 100)}%`;
+      timerBar.classList.toggle('danger', danger);
+    }
+
+    function showRule(text) {
+      ruleBanner.textContent = text;
+      ruleBanner.classList.add('visible');
+    }
+    function hideRule() { ruleBanner.classList.remove('visible'); }
+
+    function setPatternInstruction(text) { patInstr.textContent = text; }
+
+    function showSeqNumbers(seq) {
+      const btns = getButtons();
+      btns.forEach(b => { b.classList.remove('seq-show'); b.querySelector('.seq-label').textContent = ''; });
+      seq.forEach((idx, order) => {
+        const btn = btns[idx];
+        if (btn) {
+          btn.classList.add('seq-show');
+          btn.querySelector('.seq-label').textContent = order + 1;
+        }
+      });
+    }
+    function hideSeqNumbers() {
+      getButtons().forEach(b => { b.classList.remove('seq-show'); b.querySelector('.seq-label').textContent = ''; });
+    }
+
+    function screenShake() {
+      document.body.classList.remove('shake');
+      void document.body.offsetWidth; // reflow
+      document.body.classList.add('shake');
+      setTimeout(() => document.body.classList.remove('shake'), 400);
+    }
+
+    function applyFlashStyle() {
+      document.getElementById('game-grid').parentElement.classList.remove('flash-pulse','flash-strobe');
+      if (GameState.flashStyle === 'pulse')   document.getElementById('game-grid').parentElement.classList.add('flash-pulse');
+      if (GameState.flashStyle === 'strobe')  document.getElementById('game-grid').parentElement.classList.add('flash-strobe');
+    }
+
+    function applyColorblind() {
+      document.getElementById('game-grid').classList.toggle('colorblind', GameState.colorblind);
+      document.getElementById('home-screen').classList.toggle('colorblind', GameState.colorblind);
+    }
+
+    return {
+      buildGrid, getButtons, lightUp, lightDown, lightDownAll,
+      markSafe, markTrap,
+      updateScore, updateLives, updateCombo, updateTimerBar,
+      showRule, hideRule, setPatternInstruction,
+      showSeqNumbers, hideSeqNumbers,
+      screenShake, applyFlashStyle, applyColorblind
+    };
+  })();
+
+  /* ============================================================
+     SCREEN MANAGER
+     ============================================================ */
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    const el = document.getElementById(id);
+    if (el) el.classList.add('active');
+
+    const onGame = id === 'game-screen';
+    document.getElementById('pause-btn').style.display = onGame ? 'flex' : 'none';
+  }
+
+  /* ============================================================
+     UTILITY
+     ============================================================ */
+  function rand(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+  function shuffle(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = rand(0, i);
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  function pick(arr) { return arr[rand(0, arr.length - 1)]; }
+
+  function calcDisplayTime() {
+    return Math.max(300, Math.floor(1200 / GameState.speedMult));
+  }
+  function calcGapTime() {
+    return Math.max(80, Math.floor(400 / GameState.speedMult));
+  }
+
+  function saveScores() {
+    try { localStorage.setItem('bopgrid_scores', JSON.stringify(GameState.bestScores)); } catch(e) {}
+  }
+  function loadScores() {
+    try {
+      const d = localStorage.getItem('bopgrid_scores');
+      if (d) Object.assign(GameState.bestScores, JSON.parse(d));
+    } catch(e) {}
+  }
+  function renderBestScores() {
+    const el = document.getElementById('best-scores');
+    el.innerHTML = ['classic','rule','pattern','chaos'].map(m =>
+      `<div class="best-score-item">${m.charAt(0).toUpperCase()+m.slice(1)}: <span>${GameState.bestScores[m]}</span></div>`
+    ).join('');
+  }
+
+  /* ============================================================
+     LIGHTING PATTERNS
+     Patterns return arrays of "steps". Each step is an array of button indices to light.
+     ============================================================ */
+  function getPatternSteps(patternName, numBtns) {
+    const cols = GameState.cols;
+    const rows = Math.ceil(numBtns / cols);
+    const all = Array.from({length: numBtns}, (_, i) => i);
+
+    switch(patternName) {
+      case 'single': {
+        const idx = rand(0, numBtns - 1);
+        return [[idx]];
+      }
+      case 'cascade': {
+        // left-to-right, top-to-bottom, one at a time
+        return all.map(i => [i]);
+      }
+      case 'random-burst': {
+        const n = rand(2, Math.min(4, numBtns));
+        return [shuffle(all).slice(0, n)];
+      }
+      case 'pulse-wave': {
+        // ripple from center outward, group by distance
+        const cx = (cols - 1) / 2;
+        const cy = (rows - 1) / 2;
+        const byDist = {};
+        all.forEach(i => {
+          const r = Math.floor(i / cols), c = i % cols;
+          const dist = Math.round(Math.sqrt(Math.pow(r - cy, 2) + Math.pow(c - cx, 2)) * 2);
+          if (!byDist[dist]) byDist[dist] = [];
+          byDist[dist].push(i);
+        });
+        return Object.keys(byDist).sort((a,b)=>a-b).map(k => byDist[k]);
+      }
+      case 'checkerboard': {
+        const even = all.filter(i => (Math.floor(i/cols) + i%cols) % 2 === 0);
+        const odd  = all.filter(i => (Math.floor(i/cols) + i%cols) % 2 === 1);
+        return [even, odd];
+      }
+      case 'snake': {
+        const snaked = [];
+        for (let r = 0; r < rows; r++) {
+          const row = all.filter(i => Math.floor(i/cols) === r);
+          snaked.push(...(r % 2 === 0 ? row : row.reverse()));
+        }
+        return snaked.map(i => [i]);
+      }
+      case 'mirror': {
+        const pairs = [];
+        const half = Math.floor(numBtns / 2);
+        for (let i = 0; i < half; i++) {
+          pairs.push([i, numBtns - 1 - i]);
+        }
+        return pairs;
+      }
+      default:
+        return [[rand(0, numBtns - 1)]];
+    }
+  }
+
+  /* ============================================================
+     GAME LOOP — CLASSIC & RULE MODE
+     ============================================================ */
+  function startClassicCycle() {
+    if (!GameState.running || GameState.paused) return;
+
+    const numBtns = GameState.gridSize;
+    const patternName = pick(PATTERNS);
+    const steps = getPatternSteps(patternName, numBtns);
+
+    // For rule mode, track lit indices per step
+    // For classic, pressing any lit button is valid
+    GameState.litButtons.clear();
+    Renderer.lightDownAll();
+
+    let stepIdx = 0;
+    const displayTime = calcDisplayTime();
+    const gapTime = calcGapTime();
+    let stepLit = new Set();
+
+    function doStep() {
+      if (!GameState.running || GameState.paused) return;
+      if (stepIdx >= steps.length) {
+        // All steps done — check for missed lit buttons
+        stepLit.forEach(idx => {
+          if (GameState.litButtons.has(idx)) {
+            loseLife();
+          }
+        });
+        GameState.litButtons.clear();
+        Renderer.lightDownAll();
+
+        // Schedule next cycle
+        GameState.scheduleId = setTimeout(startClassicCycle, gapTime);
+        return;
+      }
+
+      const step = steps[stepIdx++];
+      stepLit = new Set(step);
+
+      step.forEach(idx => {
+        GameState.litButtons.add(idx);
+        Renderer.lightUp(idx);
+      });
+
+      // Start a timer to auto-expire this step
+      GameState.scheduleId = setTimeout(() => {
+        // Auto-miss: if still lit, penalise
+        let missed = false;
+        step.forEach(idx => {
+          if (GameState.litButtons.has(idx)) {
+            missed = true;
+            GameState.litButtons.delete(idx);
+          }
+          Renderer.lightDown(idx);
+        });
+        if (missed) loseLife();
+
+        GameState.scheduleId = setTimeout(doStep, gapTime);
+      }, displayTime);
+    }
+
+    doStep();
+  }
+
+  /** Handle a button press in Classic / Rule mode */
+  function handleClassicPress(idx, btn) {
+    if (!GameState.running || GameState.paused) return;
+
+    if (GameState.litButtons.has(idx)) {
+      // The button is lit — check rule
+      let ruleOk = true;
+      if (GameState.mode === 'rule' && GameState.currentRule && !GameState.ruleGrace) {
+        ruleOk = GameState.currentRule.fn(btn);
+      }
+
+      if (ruleOk) {
+        GameState.litButtons.delete(idx);
+        Renderer.lightDown(idx);
+        correctPress(btn.dataset.color);
+      } else {
+        // Broke the rule
+        Renderer.lightDown(idx);
+        GameState.litButtons.delete(idx);
+        wrongPress();
+      }
+    } else {
+      // Pressed a dark button → wrong
+      wrongPress();
+    }
+  }
+
+  /* ============================================================
+     GAME LOOP — CHAOS MODE
+     ============================================================ */
+  function startChaosCycle() {
+    if (!GameState.running || GameState.paused) return;
+
+    Renderer.lightDownAll();
+    GameState.safeButtons.clear();
+    GameState.trapButtons.clear();
+
+    const numBtns = GameState.gridSize;
+    const waveNum = GameState.waveNum++;
+
+    // More traps as waves progress
+    const numSafe = Math.max(1, Math.ceil(numBtns / 2) - Math.floor(waveNum / 3));
+    const numTrap = Math.min(numBtns - numSafe, Math.floor(numBtns / 4) + Math.floor(waveNum / 2));
+
+    const allIdx = shuffle(Array.from({length: numBtns}, (_, i) => i));
+    const safeIdx = allIdx.slice(0, numSafe);
+    const trapIdx = allIdx.slice(numSafe, numSafe + numTrap);
+
+    safeIdx.forEach(i => { GameState.safeButtons.add(i); Renderer.markSafe(i); });
+    trapIdx.forEach(i => { GameState.trapButtons.add(i); Renderer.markTrap(i); });
+
+    // Timer
+    const maxTime = Math.max(1500, GameState.chaosMaxTime - waveNum * 200);
+    GameState.chaosTimeLeft = maxTime;
+    GameState.chaosMaxTime = maxTime;
+
+    let lastT = performance.now();
+    function tick(t) {
+      if (!GameState.running || GameState.paused) { GameState.rafId = null; return; }
+      const dt = t - lastT; lastT = t;
+      GameState.chaosTimeLeft -= dt;
+      const frac = GameState.chaosTimeLeft / maxTime;
+      Renderer.updateTimerBar(frac, frac < 0.3);
+
+      if (GameState.chaosTimeLeft <= 0) {
+        // Time out — miss all remaining safe buttons
+        if (GameState.safeButtons.size > 0) {
+          loseLife();
+          GameState.safeButtons.clear();
+        }
+        Renderer.lightDownAll();
+        if (GameState.running) {
+          setTimeout(startChaosCycle, 600);
+        }
+        return;
+      }
+      GameState.rafId = requestAnimationFrame(tick);
+    }
+    GameState.rafId = requestAnimationFrame(tick);
+  }
+
+  function handleChaosPress(idx) {
+    if (!GameState.running || GameState.paused) return;
+
+    if (GameState.safeButtons.has(idx)) {
+      GameState.safeButtons.delete(idx);
+      Renderer.lightDown(idx);
+      // Remove from safe visually
+      const btn = document.querySelector(`.grid-btn[data-index="${idx}"]`);
+      if (btn) btn.classList.remove('safe','lit');
+      const color = btn ? btn.dataset.color : 'cyan';
+      correctPress(color);
+
+      // All safe pressed → next wave
+      if (GameState.safeButtons.size === 0) {
+        cancelAnimationFrame(GameState.rafId);
+        Renderer.updateTimerBar(1, false);
+        Renderer.lightDownAll();
+        AudioEngine.levelUp();
+        setTimeout(startChaosCycle, 600);
+      }
+    } else if (GameState.trapButtons.has(idx)) {
+      wrongPress();
+    }
+    // pressing a dark button in chaos → no penalty
+  }
+
+  /* ============================================================
+     GAME LOOP — PATTERN MODE
+     ============================================================ */
+  function startPatternRound() {
+    if (!GameState.running) return;
+
+    GameState.patternSequence.push(rand(0, GameState.gridSize - 1));
+    GameState.patternInput = [];
+    GameState.patternPhase = 'watch';
+    Renderer.lightDownAll();
+    Renderer.setPatternInstruction('Watch the pattern...');
+    // Disable input during watch
+    InputHandler.setEnabled(false);
+
+    const seq = GameState.patternSequence;
+    let i = 0;
+    const displayTime = calcDisplayTime();
+    const gapTime = calcGapTime();
+
+    function showNext() {
+      if (!GameState.running) return;
+      if (i >= seq.length) {
+        Renderer.lightDownAll();
+        Renderer.setPatternInstruction(`Repeat ${seq.length} button${seq.length>1?'s':''}!`);
+        GameState.patternPhase = 'input';
+        InputHandler.setEnabled(true);
+        startPatternInputTimer();
+        return;
+      }
+      const idx = seq[i++];
+      Renderer.lightUp(idx);
+      const btn = document.querySelector(`.grid-btn[data-index="${idx}"]`);
+      const color = btn ? btn.dataset.color : 'cyan';
+      AudioEngine.correct(color);
+      setTimeout(() => {
+        Renderer.lightDown(idx);
+        setTimeout(showNext, gapTime);
+      }, displayTime);
+    }
+    setTimeout(showNext, 500);
+  }
+
+  function startPatternInputTimer() {
+    clearTimeout(GameState.patternTimer);
+    GameState.patternTimer = setTimeout(() => {
+      if (GameState.patternPhase === 'input' && GameState.running) {
+        wrongPress();
+        Renderer.setPatternInstruction('Too slow!');
+        setTimeout(() => { if (GameState.running) startPatternRound(); }, 1000);
+      }
+    }, 3000);
+  }
+
+  function handlePatternPress(idx, btn) {
+    if (!GameState.running || GameState.patternPhase !== 'input') return;
+
+    clearTimeout(GameState.patternTimer);
+    GameState.patternInput.push(idx);
+    const pos = GameState.patternInput.length - 1;
+    const expected = GameState.patternSequence[pos];
+
+    if (idx === expected) {
+      Renderer.lightUp(idx);
+      AudioEngine.correct(btn.dataset.color);
+      correctPress(btn.dataset.color, false); // don't play sound again
+      setTimeout(() => Renderer.lightDown(idx), 200);
+
+      if (GameState.patternInput.length === GameState.patternSequence.length) {
+        // Full sequence correct
+        GameState.patternPhase = 'done';
+        InputHandler.setEnabled(false);
+        AudioEngine.levelUp();
+        Renderer.setPatternInstruction('✅ Correct! Next round...');
+        setTimeout(() => { if (GameState.running) startPatternRound(); }, 1000);
+      } else {
+        // Continue, restart inactivity timer
+        startPatternInputTimer();
+      }
+    } else {
+      Renderer.lightUp(idx);
+      wrongPress();
+      setTimeout(() => Renderer.lightDown(idx), 200);
+      Renderer.setPatternInstruction('❌ Wrong! Restarting...');
+      GameState.patternPhase = 'done';
+      InputHandler.setEnabled(false);
+      setTimeout(() => {
+        if (GameState.running) {
+          GameState.patternSequence = [];
+          startPatternRound();
+        }
+      }, 1000);
+    }
+  }
+
+  /* ============================================================
+     SCORING & LIFE MANAGEMENT
+     ============================================================ */
+  function correctPress(color, playSound=true) {
+    if (playSound) AudioEngine.correct(color);
+    GameState.score += GameState.combo;
+    GameState.combo = Math.min(GameState.combo + 1, 16);
+    Renderer.updateScore(GameState.score);
+    Renderer.updateCombo(GameState.combo);
+
+    // Speed up every 10 points
+    if (GameState.score % 10 === 0) {
+      const prevMult = GameState.speedMult;
+      GameState.speedMult = Math.min(GameState.speedMult * 1.1, 6.0);
+      if (GameState.speedMult !== prevMult) AudioEngine.levelUp();
+    }
+
+    // Rule change every 15 points in rule mode
+    if (GameState.mode === 'rule' && GameState.score % 15 === 0) {
+      changeRule();
+    }
+  }
+
+  function loseLife() {
+    AudioEngine.wrong();
+    Renderer.screenShake();
+    GameState.combo = 1;
+    Renderer.updateCombo(1);
+    GameState.lives -= 1;
+    Renderer.updateLives(GameState.lives);
+
+    if (GameState.lives <= 0) {
+      endGame();
+    }
+  }
+
+  function wrongPress() {
+    AudioEngine.wrong();
+    Renderer.screenShake();
+    GameState.combo = 1;
+    Renderer.updateCombo(1);
+    GameState.lives -= 1;
+    Renderer.updateLives(GameState.lives);
+    if (GameState.lives <= 0) endGame();
+  }
+
+  /* ============================================================
+     RULE MANAGEMENT
+     ============================================================ */
+  function changeRule() {
+    const rule = pick(RULES);
+    GameState.currentRule = rule;
+    Renderer.showRule(rule.text);
+    GameState.ruleGrace = true;
+    setTimeout(() => { GameState.ruleGrace = false; }, 2000);
+  }
+
+  /* ============================================================
+     GAME LIFECYCLE
+     ============================================================ */
+  function startGame() {
+    const mode = GameState.mode;
+    const size = GameState.gridSize;
+    const cols = Math.round(Math.sqrt(size));
+    GameState.cols = cols;
+    GameState.score = 0;
+    GameState.lives = 3;
+    GameState.combo = 1;
+    GameState.speedMult = 1.0;
+    GameState.running = true;
+    GameState.paused = false;
+    GameState.litButtons = new Set();
+    GameState.safeButtons = new Set();
+    GameState.trapButtons = new Set();
+    GameState.patternSequence = [];
+    GameState.patternInput = [];
+    GameState.patternPhase = 'watch';
+    GameState.waveNum = 0;
+    GameState.currentRule = null;
+    GameState.ruleGrace = false;
+
+    showScreen('game-screen');
+    Renderer.buildGrid(size);
+    Renderer.updateScore(0);
+    Renderer.updateLives(3);
+    Renderer.updateCombo(1);
+    Renderer.updateTimerBar(1, false);
+    Renderer.hideRule();
+    Renderer.setPatternInstruction('');
+    Renderer.applyFlashStyle();
+    Renderer.applyColorblind();
+
+    // Hide rule banner for non-rule modes
+    if (mode === 'rule') {
+      changeRule();
+    }
+
+    InputHandler.setEnabled(true);
+
+    // Start mode-specific loop
+    if (mode === 'classic' || mode === 'rule') {
+      // Timer bar driven by displayTime
+      startClassicCycle();
+    } else if (mode === 'pattern') {
+      startPatternRound();
+    } else if (mode === 'chaos') {
+      startChaosCycle();
+    }
+  }
+
+  function endGame() {
+    GameState.running = false;
+    clearTimeout(GameState.scheduleId);
+    clearTimeout(GameState.patternTimer);
+    cancelAnimationFrame(GameState.rafId);
+    InputHandler.setEnabled(false);
+    Renderer.lightDownAll();
+
+    AudioEngine.gameOver();
+
+    const mode = GameState.mode;
+    const score = GameState.score;
+    const isNew = score > GameState.bestScores[mode];
+    if (isNew) {
+      GameState.bestScores[mode] = score;
+      saveScores();
+    }
+
+    document.getElementById('go-score-val').textContent = score;
+    document.getElementById('go-best-val').textContent = `Best: ${GameState.bestScores[mode]}`;
+    document.getElementById('new-record').classList.toggle('show', isNew);
+
+    setTimeout(() => showScreen('gameover-screen'), 600);
+  }
+
+  function pauseGame() {
+    if (!GameState.running) return;
+    GameState.paused = true;
+    clearTimeout(GameState.scheduleId);
+    cancelAnimationFrame(GameState.rafId);
+    showScreen('pause-screen');
+  }
+
+  function resumeGame() {
+    if (!GameState.running) return;
+    GameState.paused = false;
+    showScreen('game-screen');
+
+    if (GameState.mode === 'classic' || GameState.mode === 'rule') {
+      GameState.litButtons.clear();
+      Renderer.lightDownAll();
+      setTimeout(startClassicCycle, 500);
+    } else if (GameState.mode === 'chaos') {
+      startChaosCycle();
+    } else if (GameState.mode === 'pattern') {
+      GameState.patternSequence = [];
+      startPatternRound();
+    }
+  }
+
+  /* ============================================================
+     INPUT HANDLER
+     ============================================================ */
+  const InputHandler = (function() {
+    let enabled = true;
+
+    function setEnabled(v) { enabled = v; }
+
+    function onPress(idx) {
+      if (!enabled || !GameState.running || GameState.paused) return;
+      const btn = document.querySelector(`.grid-btn[data-index="${idx}"]`);
+      if (!btn) return;
+
+      const mode = GameState.mode;
+      if (mode === 'classic' || mode === 'rule') {
+        handleClassicPress(idx, btn);
+      } else if (mode === 'pattern') {
+        handlePatternPress(idx, btn);
+      } else if (mode === 'chaos') {
+        handleChaosPress(idx);
+      }
+    }
+
+    function attachGridEvents() {
+      const grid = document.getElementById('game-grid');
+      // Use pointer events for unified mouse/touch
+      grid.addEventListener('pointerdown', e => {
+        const btn = e.target.closest('.grid-btn');
+        if (!btn) return;
+        e.preventDefault();
+        onPress(parseInt(btn.dataset.index));
+      }, { passive: false });
+    }
+
+    return { setEnabled, attachGridEvents };
+  })();
+
+  /* ============================================================
+     SETTINGS PANEL
+     ============================================================ */
+  function initSettings() {
+    const panel = document.getElementById('settings-panel');
+    const overlay = document.getElementById('settings-overlay');
+    const gearBtn = document.getElementById('gear-btn');
+    const closeBtn = document.getElementById('settings-close');
+
+    function openSettings() {
+      panel.classList.add('open');
+      overlay.classList.add('show');
+    }
+    function closeSettings() {
+      panel.classList.remove('open');
+      overlay.classList.remove('show');
+    }
+
+    gearBtn.addEventListener('click', openSettings);
+    closeBtn.addEventListener('click', closeSettings);
+    overlay.addEventListener('click', closeSettings);
+
+    // Sound toggle
+    document.getElementById('set-sound').addEventListener('change', e => {
+      GameState.soundEnabled = e.target.checked;
+    });
+
+    // Colorblind toggle
+    document.getElementById('set-colorblind').addEventListener('change', e => {
+      GameState.colorblind = e.target.checked;
+      Renderer.applyColorblind();
+    });
+
+    // Flash style
+    document.querySelectorAll('#flash-style-group .option-pill').forEach(pill => {
+      pill.addEventListener('click', () => {
+        document.querySelectorAll('#flash-style-group .option-pill').forEach(p => p.classList.remove('selected'));
+        pill.classList.add('selected');
+        GameState.flashStyle = pill.dataset.val;
+        Renderer.applyFlashStyle();
+      });
+    });
+
+    // Combo toggle
+    document.getElementById('set-combo').addEventListener('change', e => {
+      GameState.showCombo = e.target.checked;
+      document.getElementById('combo-hud').style.visibility = e.target.checked ? 'visible' : 'hidden';
+    });
+  }
+
+  /* ============================================================
+     HOME SCREEN INTERACTIONS
+     ============================================================ */
+  function initHomeScreen() {
+    // Mode cards
+    document.querySelectorAll('.mode-card').forEach(card => {
+      card.addEventListener('click', () => {
+        document.querySelectorAll('.mode-card').forEach(c => c.classList.remove('selected'));
+        card.classList.add('selected');
+        GameState.mode = card.dataset.mode;
+      });
+    });
+
+    // Size buttons
+    document.querySelectorAll('.size-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.size-btn').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        GameState.gridSize = parseInt(btn.dataset.size);
+      });
+    });
+
+    // Start
+    document.getElementById('start-btn').addEventListener('click', startGame);
+  }
+
+  /* ============================================================
+     OTHER SCREEN BUTTONS
+     ============================================================ */
+  function initOtherScreens() {
+    document.getElementById('pause-btn').addEventListener('click', pauseGame);
+    document.getElementById('resume-btn').addEventListener('click', resumeGame);
+    document.getElementById('pause-menu-btn').addEventListener('click', () => {
+      GameState.running = false;
+      clearTimeout(GameState.scheduleId);
+      cancelAnimationFrame(GameState.rafId);
+      renderBestScores();
+      showScreen('home-screen');
+    });
+    document.getElementById('play-again-btn').addEventListener('click', startGame);
+    document.getElementById('menu-btn').addEventListener('click', () => {
+      renderBestScores();
+      showScreen('home-screen');
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        if (document.getElementById('game-screen').classList.contains('active')) {
+          pauseGame();
+        } else if (document.getElementById('pause-screen').classList.contains('active')) {
+          resumeGame();
+        }
+      }
+    });
+  }
+
+  /* ============================================================
+     INITIALISE
+     ============================================================ */
+  function init() {
+    loadScores();
+    renderBestScores();
+    initSettings();
+    initHomeScreen();
+    initOtherScreens();
+    InputHandler.attachGridEvents();
+    showScreen('home-screen');
+  }
+
+  // Boot
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+
+})();
+</script>
+
+<!--
+DEPLOYMENT:
+1. Create a new GitHub repo (e.g. "bopgrid")
+2. Push this index.html to the main branch
+3. Go to repo Settings → Pages → Source: Deploy from branch → main → / (root)
+4. Your game will be live at https://YOUR_USERNAME.github.io/bopgrid/
+No build step required. Just push index.html and it works.
+-->
+</body>
+</html>
